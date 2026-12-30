@@ -96,9 +96,8 @@ export async function connectWordPressOrigin(
  * share this runtime's storage partition without messaging overhead.
  */
 export function holdRuntimePartitionLock(scope: string) {
-	if (typeof navigator === 'undefined' || !navigator.locks?.request) return;
 	void navigator.locks
-		.request(
+		?.request(
 			`${RUNTIME_PARTITION_LOCK_PREFIX}${scope}`,
 			() => new Promise<void>(() => {})
 		)

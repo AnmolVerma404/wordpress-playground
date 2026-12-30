@@ -88,13 +88,8 @@ function resolvePopupTarget(): URL {
 
 function getOpenerCandidates(): Window[] {
 	if (typeof window === 'undefined') return [];
-	let opener: Window | null;
-	try {
-		opener = window.opener;
-		if (!opener || opener.closed) return [];
-	} catch {
-		return [];
-	}
+	const opener = window.opener as Window | null;
+	if (!opener || opener.closed) return [];
 	const candidates: Window[] = [];
 	try {
 		if (opener.parent && opener.parent !== opener) {
@@ -141,15 +136,14 @@ async function connectToOpenerRuntime(
 	scope: string,
 	candidates: Window[]
 ): Promise<OpenerRuntime | null> {
-	return Promise.any(
-		candidates.map(async (opener) => {
-			const ack = await postPortRequest<any>(
-				opener,
-				{ type: 'wordpress-popup-connect', scope },
-				OPENER_CONNECT_TIMEOUT_MS,
-				null
-			);
-			if (!ack) throw new Error();
+	for (const opener of candidates) {
+		const ack = await postPortRequest<any>(
+			opener,
+			{ type: 'wordpress-popup-connect', scope },
+			OPENER_CONNECT_TIMEOUT_MS,
+			null
+		);
+		if (ack) {
 			return {
 				opener,
 				bridgeUrl:
@@ -159,8 +153,9 @@ async function connectToOpenerRuntime(
 						? ack.serviceWorkerUrl
 						: null,
 			};
-		})
-	).catch(() => null);
+		}
+	}
+	return null;
 }
 
 /**
@@ -252,11 +247,17 @@ async function attachCrossPartitionBridge(
 	if (!navigator.serviceWorker) {
 		throw new Error('Service workers are unavailable.');
 	}
+	const swUrl =
+		runtime.serviceWorkerUrl &&
+		new URL(runtime.serviceWorkerUrl, playgroundOrigin).origin ===
+			playgroundOrigin
+			? new URL(runtime.serviceWorkerUrl, playgroundOrigin)
+			: new URL('/sw.js', location.origin);
 	try {
-		await navigator.serviceWorker.register(
-			resolveSingleOriginServiceWorkerUrl(runtime.serviceWorkerUrl),
-			{ type: 'module', updateViaCache: 'none' }
-		);
+		await navigator.serviceWorker.register(swUrl, {
+			type: 'module',
+			updateViaCache: 'none',
+		});
 	} catch {
 		// Fall through to waiting for an already-installed worker.
 	}
@@ -282,6 +283,7 @@ async function attachCrossPartitionBridge(
 			result.transfer
 		);
 	});
+	navigator.serviceWorker.startMessages?.();
 }
 
 async function requestFromOpener(
@@ -348,20 +350,6 @@ function isValidBridgeUrl(bridgeUrl: string | null, scope: string): boolean {
 	} catch {
 		return false;
 	}
-}
-
-function resolveSingleOriginServiceWorkerUrl(
-	serviceWorkerUrl: string | null
-): URL {
-	if (serviceWorkerUrl) {
-		try {
-			const parsed = new URL(serviceWorkerUrl, playgroundOrigin);
-			if (parsed.origin === playgroundOrigin) return parsed;
-		} catch {
-			// Fall back to default root worker path.
-		}
-	}
-	return new URL('/sw.js', location.origin);
 }
 
 function closedOpenerResponse() {
