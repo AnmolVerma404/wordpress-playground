@@ -1,3 +1,4 @@
+import type { WordPressPreInstallStep } from '@wp-playground/wordpress';
 import type { FilesystemOperation } from '@php-wasm/fs-journal';
 import { journalFSEvents, replayFSJournal } from '@php-wasm/fs-journal';
 import type { EmscriptenDownloadMonitor } from '@php-wasm/progress';
@@ -79,6 +80,8 @@ export interface MountDescriptor {
 }
 
 export type WorkerBootOptions = {
+	/** Prepare these steps only if WordPress needs a new database. */
+	preInstallSteps?: WordPressPreInstallStep[];
 	wpVersion?: string;
 	/** A caller-provided WordPress archive used instead of downloading one. */
 	wordPressZip?: File;
@@ -218,6 +221,7 @@ export abstract class PlaygroundWorkerEndpoint extends PHPWorker {
 		const phpIniEntries: Record<string, string> = {
 			'openssl.cafile': '/internal/shared/ca-bundle.crt',
 			'curl.cainfo': '/internal/shared/ca-bundle.crt',
+			enable_dl: '0',
 		};
 
 		let tcpOverFetch: TCPOverFetchOptions | undefined = undefined;

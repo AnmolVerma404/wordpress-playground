@@ -1,37 +1,33 @@
 ---
+title: URL দিয়ে ওয়ার্ডপ্রেস প্লেগ্রাউন্ড কনফিগার করুন (Query API)
 sidebar_position: 5
-title: কোয়েরি API (Query API)
 slug: /developers/apis/query-api
-description: এই পৃষ্ঠায় ওয়ার্ডপ্রেস প্লেগ্রাউন্ড কোয়েরি API (Query API) এর বিস্তারিত বিবরণ দেওয়া হয়েছে, যা আপনাকে URL কোয়েরি প্যারামিটারের মাধ্যমে একটি WP ইনস্ট্যান্স কনফিগার করতে দেয়।
+description: Query API দিয়ে ওয়ার্ডপ্রেস প্লেগ্রাউন্ডের এমন একটি URL শেয়ার করুন যা ওয়ার্ডপ্রেস ও PHP-এর সংস্করণ নির্ধারণ করে, প্লাগইন বা থিম ইনস্টল করে অথবা ব্লুপ্রিন্ট লোড করে।
 ---
 
 <!--
-# Query API
+# Configure WordPress Playground with a URL (Query API)
 -->
 
-# কোয়েরি API (Query API) {#query-api}
+# URL দিয়ে ওয়ার্ডপ্রেস প্লেগ্রাউন্ড কনফিগার করুন (Query API) {#query-api}
 
 <!--
-WordPress Playground exposes a simple API that you can use to configure the Playground in the browser.
+Use a URL to open WordPress Playground with a specific setup. Add query parameters to choose a WordPress or PHP version, install a plugin or theme, or load a Blueprint. Share that URL so someone else can start with the same configuration.
 -->
 
-ওয়ার্ডপ্রেস প্লেগ্রাউন্ড একটি সহজ ও ব্যবহারবান্ধব API প্রদান করে যা আপনি ব্রাউজারে প্লেগ্রাউন্ড কনফিগার করার জন্য ব্যবহার করতে পারেন।
+নির্দিষ্ট সেটিংস দিয়ে ওয়ার্ডপ্রেস প্লেগ্রাউন্ড খুলতে একটি URL ব্যবহার করুন। ওয়ার্ডপ্রেস বা PHP-এর সংস্করণ বেছে নিতে, প্লাগইন বা থিম ইনস্টল করতে অথবা ব্লুপ্রিন্ট লোড করতে URL-এ কোয়েরি প্যারামিটার যোগ করুন। URL-টি শেয়ার করুন যাতে অন্যরাও একই সেটিংস দিয়ে শুরু করতে পারেন।
 
 <!--
-It works by passing configuration options as query parameters to the Playground URL. For example, to install the pendant theme, you would use the following URL:
+When you open [https://playground.wordpress.net/?theme=pendant](https://playground.wordpress.net/?theme=pendant), Playground installs and activates the Pendant theme and logs you in as an administrator.
 -->
 
-এটি প্লেগ্রাউন্ড URL-এ কোয়েরি প্যারামিটার হিসেবে কনফিগারেশন অপশন পাস করার মাধ্যমে কাজ করে। উদাহরণস্বরূপ, pendant থিম ইনস্টল করতে আপনি নিচের URL ব্যবহার করবেন:
-
-```text
-https://playground.wordpress.net/?theme=pendant
-```
+আপনি [https://playground.wordpress.net/?theme=pendant](https://playground.wordpress.net/?theme=pendant) খুললে প্লেগ্রাউন্ড Pendant থিমটি ইনস্টল ও সক্রিয় করে এবং আপনাকে অ্যাডমিন হিসেবে লগইন করায়।
 
 <!--
-You can go ahead and try it out. The Playground will automatically install the theme and log you in as an admin. You may even embed this URL in your website using an `<iframe>` tag:
+You can also embed Playground on your website using the same URL in an `<iframe>`.
 -->
 
-আপনি এখনই এটি পরীক্ষা করে দেখতে পারেন। প্লেগ্রাউন্ড স্বয়ংক্রিয়ভাবে থিমটি ইনস্টল করবে এবং অ্যাডমিন হিসেবে আপনাকে লগইন করাবে। এমনকি আপনি একটি `<iframe>` ট্যাগ ব্যবহার করে আপনার ওয়েবসাইটে এই URL-টি এম্বেডও করতে পারেন:
+একই URL একটি `<iframe>` ট্যাগে ব্যবহার করে আপনি আপনার ওয়েবসাইটেও প্লেগ্রাউন্ড এম্বেড করতে পারেন।
 
 ```html
 <iframe src="https://playground.wordpress.net/?theme=pendant"></iframe>
@@ -62,7 +58,7 @@ You can go ahead and try it out. The Playground will automatically install the t
 | `import-wxr`       |                       | Imports site content from a WXR file specified by a URL. It uses the WordPress Importer plugin, so the default admin user must be logged in.                                                                                                                                                                                                                                                                                                                                |
 | `site-slug`        |                       | Selects which site to load from browser storage. If the specified site does not exist, Playground creates a new browser-saved site with the specified slug unless temporary storage is requested.                                                                                                                                                                                                                                                                           |
 | `storage`          |                       | Controls the storage lifecycle. Use `storage=temp` to create a genuinely temporary Playground that is discarded when the page is refreshed or closed. Without it, Playground may autosave the new Playground when browser storage and saving are available.                                                                                                                                                                                                                 |
-| `language`         | `en_US`               | Sets the locale for the WordPress instance. This must be used in combination with `networking=yes` otherwise WordPress won't be able to download translations.                                                                                                                                                                                                                                                                                                              |
+| `language`         | `en_US`               | Sets the locale for the WordPress instance and the Playground website interface. Use a WordPress locale such as `de_DE` or choose `browser`. See [Language](#language).                                                                                                                                                                                                                                                                                                     |
 | `core-pr`          |                       | Installs a specific https://github.com/WordPress/wordpress-develop core PR. Accepts the PR number. For example, `core-pr=6883`.                                                                                                                                                                                                                                                                                                                                             |
 | `gutenberg-pr`     |                       | Installs a specific https://github.com/WordPress/gutenberg PR. Accepts the PR number. For example, `gutenberg-pr=65337`.                                                                                                                                                                                                                                                                                                                                                    |
 | `gutenberg-branch` |                       | Installs a specific branch from https://github.com/WordPress/gutenberg. Accepts the branch name. For example, `gutenberg-branch=trunk`.                                                                                                                                                                                                                                                                                                                                     |
@@ -92,7 +88,7 @@ You can go ahead and try it out. The Playground will automatically install the t
 | `import-wxr` | | একটি URL দ্বারা নির্দিষ্ট WXR ফাইল থেকে সাইটের বিষয়বস্তু (content) ইম্পোর্ট করে। এটি WordPress Importer প্লাগইন ব্যবহার করে, তাই ডিফল্ট অ্যাডমিন ব্যবহারকারীর লগইন থাকা আবশ্যক। |
 | `site-slug` | | ব্রাউজার স্টোরেজ থেকে কোন সাইটটি লোড করতে হবে তা নির্বাচন করে। নির্দিষ্ট সাইটটি বিদ্যমান না থাকলে, অস্থায়ী স্টোরেজ চাওয়া না হলে প্লেগ্রাউন্ড উক্ত স্লাগ সহ একটি নতুন ব্রাউজার-সংরক্ষিত সাইট তৈরি করে। |
 | `storage` | | স্টোরেজের লাইফসাইকেল নিয়ন্ত্রণ করে। পেজ রিফ্রেশ বা বন্ধ করার সাথে সাথে মুছে যাবে এমন একটি সম্পূর্ণ অস্থায়ী প্লেগ্রাউন্ড তৈরি করতে `storage=temp` ব্যবহার করুন। এটি ছাড়া, ব্রাউজার স্টোরেজ এবং সেভিং উপলভ্য থাকলে প্লেগ্রাউন্ড নতুন প্লেগ্রাউন্ডকে স্বয়ংক্রিয়ভাবে সংরক্ষণ (autosave) করতে পারে। |
-| `language` | `en_US` | ওয়ার্ডপ্রেস ইনস্ট্যান্সের লোকাল (ভাষা) নির্ধারণ করে। এটি অবশ্যই `networking=yes`-এর সাথে মিলিয়ে ব্যবহার করতে হবে, অন্যথায় ওয়ার্ডপ্রেস অনুবাদসমূহ ডাউনলোড করতে পারবে না। |
+| `language` | `en_US` | ওয়ার্ডপ্রেস ইনস্ট্যান্স ও প্লেগ্রাউন্ড ওয়েবসাইটের ইন্টারফেসের ভাষা নির্ধারণ করে। `de_DE`-এর মতো ওয়ার্ডপ্রেস ভাষা কোড বা `browser` ব্যবহার করুন। [ভাষা](#language) দেখুন। |
 | `core-pr` | | https://github.com/WordPress/wordpress-develop থেকে একটি নির্দিষ্ট কোর PR ইনস্টল করে। PR নম্বর গ্রহণ করে। উদাহরণস্বরূপ, `core-pr=6883`। |
 | `gutenberg-pr` | | https://github.com/WordPress/gutenberg থেকে একটি নির্দিষ্ট PR ইনস্টল করে। PR নম্বর গ্রহণ করে। উদাহরণস্বরূপ, `gutenberg-pr=65337`। |
 | `gutenberg-branch` | | https://github.com/WordPress/gutenberg থেকে একটি নির্দিষ্ট ব্রাঞ্চ ইনস্টল করে। ব্রাঞ্চের নাম গ্রহণ করে। উদাহরণস্বরূপ, `gutenberg-branch=trunk`। |
@@ -102,16 +98,6 @@ You can go ahead and try it out. The Playground will automatically install the t
 | `overlay` | | পেজ লোডের সময় একটি প্লেগ্রাউন্ড টুল খোলে। ডকের **New** প্যানেলের জন্য `new` সমর্থন করে। উদাহরণস্বরূপ, `?overlay=new`। `blueprints` একটি কম্প্যাটিবিলিটি উপনাম (alias) হিসেবে রাখা হয়েছে যা একই **New** প্যানেল খোলে, ফলে `?overlay=blueprints` এখনও কাজ করে। প্যানেলটি বন্ধ করা হলে URL থেকে প্যারামিটারটি অপসারিত হয়। |
 | `filebrowser` | | ডক (Dock)-এর **Files** প্যানেল খোলে। ওয়ার্ডপ্রেস ডকুমেন্ট রুটের সাপেক্ষে একটি ঐচ্ছিক ফাইল পাথ এবং ১-ভিত্তিক লাইনে এডিটর কার্সার স্থাপনের জন্য একটি ঐচ্ছিক `:<line>` প্রত্যয় গ্রহণ করে। এম্বেডেড iframe-এর অভ্যন্তরে এবং `mode=seamless` হলে এটি উপেক্ষা করা হয়। |
 | `dock` | | ডক (Dock)-এর প্রাথমিক অবস্থা নির্ধারণ করে। `minimized`, `collapsed`, `expanded`, `full-width`, অথবা `full-width-collapsed` গ্রহণ করে। এই ভিজিটের জন্য সংরক্ষিত উইডথ (width) প্রেফারেন্স ওভাররাইড করে। সিমলেস (seamless) মোডে উপেক্ষা করা হয়। ছোট স্ক্রিনে `minimized` এবং `collapsed` অবস্থাগুলো উপেক্ষা করা হয়। কোনো প্যানেল খোলা হলে প্রয়োজন অনুযায়ী ডক পুনরুদ্ধার করা হয়। |
-
-<!--
-Use `language=browser` to choose a WordPress translation from the browser's preferred languages
-(`navigator.languages`). Regional preferences fall back to an available translation of the same
-language. If no translation matches, WordPress uses US English (`en_US`). For example:
-[Open Playground in your browser's language](https://playground.wordpress.net/?language=browser&networking=yes).
--->
-
-ব্রাউজারের পছন্দসই ভাষা (`navigator.languages`) থেকে ওয়ার্ডপ্রেস অনুবাদ বেছে নিতে `language=browser` ব্যবহার করুন। আঞ্চলিক পছন্দসমূহ একই ভাষার উপলভ্য অনুবাদের ওপর ফলব্যাক করে। কোনো অনুবাদের মিল না পাওয়া গেলে, ওয়ার্ডপ্রেস মার্কিন ইংরেজি (`en_US`) ব্যবহার করে। উদাহরণস্বরূপ:
-[আপনার ব্রাউজারের ভাষায় প্লেগ্রাউন্ড খুলুন](https://playground.wordpress.net/?language=browser&networking=yes)।
 
 <!--
 For example, the following code embeds a Playground with a preinstalled Gutenberg plugin and opens the post editor:
@@ -160,6 +146,40 @@ https://playground.wordpress.net/?filebrowser=wp-content/plugins/my-plugin/index
 ```text
 https://playground.wordpress.net/?filebrowser=wp-content/plugins/my-plugin/index.php:20
 ```
+
+<!--
+## Language
+
+The `language` parameter sets the locale for both the Playground website interface and the WordPress instance.
+The website uses translation catalogs bundled at build time, even with `networking=no`.
+If the requested catalog is unavailable, the interface falls back to US English (`en_US`).
+
+When `language` sets the locale for a fresh WordPress site, Playground downloads the WordPress core translations in the browser before installation, even with `networking=no`.
+Translation downloads that WordPress makes through PHP after installation need `networking=yes`. For example, WordPress uses PHP to install a language from **Settings → General → Site Language**.
+
+With `language=browser`, the Playground website checks `navigator.languages` in preference order against its bundled catalogs.
+For each preference, it tries an exact locale match before looking for a catalog for the same language.
+WordPress resolves the browser's preferences independently against its own available translations.
+Both use US English if no translation matches.
+
+[Open Playground in your browser's language](https://playground.wordpress.net/?language=browser).
+-->
+
+## ভাষা {#language}
+
+`language` প্যারামিটারটি প্লেগ্রাউন্ড ওয়েবসাইটের ইন্টারফেস ও ওয়ার্ডপ্রেস ইনস্ট্যান্সের ভাষা নির্ধারণ করে।
+ওয়েবসাইট বিল্ড করার সময় অনুবাদের ক্যাটালগগুলো যুক্ত করা হয়, তাই `networking=no` থাকলেও সেগুলো ব্যবহার করা যায়।
+নির্বাচিত ভাষার ক্যাটালগ না থাকলে ইন্টারফেসটি মার্কিন ইংরেজিতে (`en_US`) দেখানো হয়।
+
+`language` দিয়ে নতুন ওয়ার্ডপ্রেস সাইটের ভাষা নির্ধারণ করলে, প্লেগ্রাউন্ড ইনস্টলেশনের আগেই ব্রাউজারের মাধ্যমে ওয়ার্ডপ্রেস কোরের অনুবাদ ডাউনলোড করে। `networking=no` থাকলেও এই ডাউনলোড কাজ করে।
+ইনস্টলেশনের পর ওয়ার্ডপ্রেস PHP-এর মাধ্যমে অনুবাদ ডাউনলোড করলে `networking=yes` প্রয়োজন হয়। যেমন, **সেটিংস → সাধারণ → সাইটের ভাষা** থেকে নতুন ভাষা ইনস্টল করতে ওয়ার্ডপ্রেস PHP ব্যবহার করে।
+
+`language=browser` দিলে প্লেগ্রাউন্ড ওয়েবসাইট `navigator.languages`-এ থাকা ভাষাগুলো পছন্দের ক্রমে তার অন্তর্ভুক্ত ক্যাটালগের সঙ্গে মেলায়।
+প্রতিটি পছন্দের জন্য প্রথমে ভাষা কোডের সঙ্গে হুবহু মেলে এমন ক্যাটালগ খোঁজে। সেটি না পেলে একই ভাষার অন্য কোনো ক্যাটালগ খোঁজে।
+ওয়ার্ডপ্রেস আলাদাভাবে ব্রাউজারের পছন্দের সঙ্গে তার নিজের উপলভ্য অনুবাদগুলো মেলায়।
+কোনো অনুবাদ না মিললে উভয়ই মার্কিন ইংরেজি ব্যবহার করে।
+
+[আপনার ব্রাউজারের ভাষায় প্লেগ্রাউন্ড খুলুন](https://playground.wordpress.net/?language=browser)।
 
 <!--
 ## Loading PHP.wasm extensions

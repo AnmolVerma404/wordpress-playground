@@ -1,20 +1,17 @@
 ---
+title: Configure WordPress Playground with a URL (Query API)
 sidebar_position: 5
 slug: /developers/apis/query-api
-description: This page details the WordPress Playground Query API, letting you configure a WP instance via URL query parameters.
+description: Use the Query API to share a WordPress Playground URL that sets WordPress and PHP versions, installs plugins or themes, or loads a Blueprint.
 ---
 
-# Query API
+# Configure WordPress Playground with a URL (Query API)
 
-WordPress Playground exposes a simple API that you can use to configure the Playground in the browser.
+Use a URL to open WordPress Playground with a specific setup. Add query parameters to choose a WordPress or PHP version, install a plugin or theme, or load a Blueprint. Share that URL so someone else can start with the same configuration.
 
-It works by passing configuration options as query parameters to the Playground URL. For example, to install the pendant theme, you would use the following URL:
+When you open [https://playground.wordpress.net/?theme=pendant](https://playground.wordpress.net/?theme=pendant), Playground installs and activates the Pendant theme and logs you in as an administrator.
 
-```text
-https://playground.wordpress.net/?theme=pendant
-```
-
-You can go ahead and try it out. The Playground will automatically install the theme and log you in as an admin. You may even embed this URL in your website using an `<iframe>` tag:
+You can also embed Playground on your website using the same URL in an `<iframe>`.
 
 ```html
 <iframe src="https://playground.wordpress.net/?theme=pendant"></iframe>
@@ -40,7 +37,7 @@ You can go ahead and try it out. The Playground will automatically install the t
 | `import-wxr`       |                       | Imports site content from a WXR file specified by a URL. It uses the WordPress Importer plugin, so the default admin user must be logged in.                                                                                                                                                                                                                                                                                                                                |
 | `site-slug`        |                       | Selects which site to load from browser storage. If the specified site does not exist, Playground creates a new browser-saved site with the specified slug unless temporary storage is requested.                                                                                                                                                                                                                                                                           |
 | `storage`          |                       | Controls the storage lifecycle. Use `storage=temp` to create a genuinely temporary Playground that is discarded when the page is refreshed or closed. Without it, Playground may autosave the new Playground when browser storage and saving are available.                                                                                                                                                                                                                 |
-| `language`         | `en_US`               | Sets the locale for the WordPress instance. This must be used in combination with `networking=yes` otherwise WordPress won't be able to download translations.                                                                                                                                                                                                                                                                                                              |
+| `language`         | `en_US`               | Sets the locale for the WordPress instance and the Playground website interface. Use a WordPress locale such as `de_DE` or choose `browser`. See [Language](#language).                                                                                                                                                                                                                                                                                                     |
 | `core-pr`          |                       | Installs a specific https://github.com/WordPress/wordpress-develop core PR. Accepts the PR number. For example, `core-pr=6883`.                                                                                                                                                                                                                                                                                                                                             |
 | `gutenberg-pr`     |                       | Installs a specific https://github.com/WordPress/gutenberg PR. Accepts the PR number. For example, `gutenberg-pr=65337`.                                                                                                                                                                                                                                                                                                                                                    |
 | `gutenberg-branch` |                       | Installs a specific branch from https://github.com/WordPress/gutenberg. Accepts the branch name. For example, `gutenberg-branch=trunk`.                                                                                                                                                                                                                                                                                                                                     |
@@ -50,11 +47,6 @@ You can go ahead and try it out. The Playground will automatically install the t
 | `overlay`          |                       | Opens a Playground tool on page load. Supports `new` for the Dock's **New** pane. For example, `?overlay=new`. `blueprints` is kept as a compatibility alias that opens the same **New** pane, so `?overlay=blueprints` still works. The parameter is removed from the URL when the pane is closed.                                                                                                                                                                         |
 | `filebrowser`      |                       | Opens the Dock’s **Files** pane. Accepts an optional file path relative to the WordPress document root, and an optional `:<line>` suffix to place the editor cursor on a 1-based line. Ignored inside embedded iframes and when `mode=seamless`.                                                                                                                                                                                                                            |
 | `dock`             |                       | Sets the initial Dock state. Accepts `minimized`, `collapsed`, `expanded`, `full-width`, or `full-width-collapsed`. Overrides the saved width preference for this visit. Ignored in seamless mode. Minimized and collapsed states are ignored on small screens. Opening a pane restores the Dock as needed.                                                                                                                                                                 |
-
-Use `language=browser` to choose a WordPress translation from the browser's preferred languages
-(`navigator.languages`). Regional preferences fall back to an available translation of the same
-language. If no translation matches, WordPress uses US English (`en_US`). For example:
-[Open Playground in your browser's language](https://playground.wordpress.net/?language=browser&networking=yes).
 
 For example, the following code embeds a Playground with a preinstalled Gutenberg plugin and opens the post editor:
 
@@ -80,6 +72,25 @@ To place the cursor on a specific 1-based line number, append `:<line>` to the p
 https://playground.wordpress.net/?filebrowser=wp-content/plugins/my-plugin/index.php:20
 ```
 
+## Language
+
+The `language` parameter sets the locale for both the Playground website interface and the WordPress instance.
+The website uses translation catalogs bundled at build time, even with `networking=no`.
+If the requested catalog is unavailable, the interface falls back to US English (`en_US`).
+
+You can also use a language code such as `es`, `hi`, or `ru`. WordPress first looks for an exact match, then for a regional translation. Use a full locale such as `es_MX` to select a specific region.
+If the code is unknown or the core translation cannot be downloaded, a new site starts in US English and an existing site keeps its current language.
+
+When `language` sets the locale for a fresh WordPress site, Playground downloads the WordPress core translations in the browser before installation, even with `networking=no`.
+Translation downloads that WordPress makes through PHP after installation need `networking=yes`. For example, WordPress uses PHP to install a language from **Settings → General → Site Language**.
+
+With `language=browser`, the Playground website checks `navigator.languages` in preference order against its bundled catalogs.
+For each preference, it tries an exact locale match before looking for a catalog for the same language.
+WordPress resolves the browser's preferences independently against its own available translations.
+Both use US English if no translation matches.
+
+[Open Playground in your browser's language](https://playground.wordpress.net/?language=browser).
+
 ## Loading PHP.wasm extensions
 
 Use `php-extension` to load an external PHP.wasm extension manifest before PHP
@@ -91,6 +102,17 @@ runtime extension request before Playground boots.
 ```text
 https://playground.wordpress.net/?php=8.5&php-extension=https://wordpress.github.io/sqlite-database-integration/wp_mysql_parser-wasm-extension/latest/manifest.json
 ```
+
+A PHP extension is native code that runs inside the PHP runtime, so Playground
+asks the visitor for permission before it downloads the manifest. If the visitor
+declines, Playground starts without the extension. A Playground embedded in an
+iframe does not ask and does not load the extension; embedders can pass
+`extensions` to `startPlaygroundWeb()` instead.
+
+Playground loads the extensions published by the
+[SQLite Database Integration](https://wordpress.github.io/sqlite-database-integration/native-extension/)
+and [PHP Toolkit](https://github.com/WordPress/php-toolkit/tree/gh-pages/wp_native_apis-wasm-extension)
+projects without asking, including inside an iframe.
 
 Use `/latest/manifest.json` for a quick demo. Use a pinned manifest from the
 extension release page when you need a stable URL for tests or documentation.
@@ -119,9 +141,9 @@ instead.
 
 **CORS policy**
 
-To import files from a URL, such as a site zip package or PHP extension
-manifest and `.so` artifact, they must be served with the
-`Access-Control-Allow-Origin` header set. For reference, see:
+When Playground imports a file from another origin, such as a site ZIP, PHP
+extension manifest, or `.so` artifact, the server must send an
+`Access-Control-Allow-Origin` header that allows the Playground origin. See
 [Cross-Origin Resource Sharing (CORS)](https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS#the_http_response_headers).
 
 </div>

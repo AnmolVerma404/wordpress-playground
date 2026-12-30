@@ -201,10 +201,10 @@ By combining the [`writeFile`](/blueprints/steps#WriteFileStep) and [`activatePl
 <div class="callout callout-info">
 
 <!--
-The [Install plugin from a gist](https://playground.wordpress.net/builder/builder.html?blueprint-url=https://raw.githubusercontent.com/wordpress/blueprints/trunk/blueprints/install-plugin-from-gist/blueprint.json#{%22meta%22:{%22title%22:%22Install%20plugin%20from%20a%20gist%22,%22author%22:%22zieladam%22,%22description%22:%22Install%20and%20activate%20a%20WordPress%20plugin%20from%20a%20.php%20file%20stored%20in%20a%20gist.%22,%22categories%22:[%22plugins%22]},%22landingPage%22:%22/wp-admin/plugins.php%22,%22preferredVersions%22:{%22wp%22:%22beta%22,%22php%22:%228.0%22},%22steps%22:[{%22step%22:%22login%22},{%22step%22:%22writeFile%22,%22path%22:%22/wordpress/wp-content/plugins/0-plugin.php%22,%22data%22:{%22resource%22:%22url%22,%22url%22:%22https://gist.githubusercontent.com/ndiego/456b74b243d86c97cda89264c68cbdee/raw/ff00cf25e6eebe4f5a4eaecff10286f71e65340b/block-hooks-demo.php%22}},{%22step%22:%22activatePlugin%22,%22pluginName%22:%22Block%20Hooks%20Demo%22,%22pluginPath%22:%220-plugin.php%22}]}) example in the [Blueprints Gallery](https://github.com/WordPress/blueprints/blob/trunk/GALLERY.md) shows how to load a plugin from code in a gist
+Run the [Block Hooks Demo Blueprint](https://playground.wordpress.net/#%7B%22landingPage%22%3A%22%2Fwp-admin%2Fplugins.php%22%2C%22login%22%3Atrue%2C%22steps%22%3A%5B%7B%22step%22%3A%22writeFile%22%2C%22path%22%3A%22%2Fwordpress%2Fwp-content%2Fplugins%2F0-plugin.php%22%2C%22data%22%3A%7B%22resource%22%3A%22url%22%2C%22url%22%3A%22https%3A%2F%2Fraw.githubusercontent.com%2Fwordpress%2Fblueprints%2Ftrunk%2Fblueprints%2Finstall-plugin-from-gist%2Fblock-hooks-demo.php%22%7D%7D%2C%7B%22step%22%3A%22activatePlugin%22%2C%22pluginName%22%3A%22Block%20Hooks%20Demo%22%2C%22pluginPath%22%3A%220-plugin.php%22%7D%5D%7D) to download a single PHP plugin file from GitHub and activate it. On the **Plugins** screen, check that Block Hooks Demo is active.
 -->
 
-[ব্লুপ্রিন্ট গ্যালারির](https://github.com/WordPress/blueprints/blob/trunk/GALLERY.md) [Install plugin from a gist](https://playground.wordpress.net/builder/builder.html?blueprint-url=https://raw.githubusercontent.com/wordpress/blueprints/trunk/blueprints/install-plugin-from-gist/blueprint.json#{%22meta%22:{%22title%22:%22Install%20plugin%20from%20a%20gist%22,%22author%22:%22zieladam%22,%22description%22:%22Install%20and%20activate%20a%20WordPress%20plugin%20from%20a%20.php%20file%20stored%20in%20a%20gist.%22,%22categories%22:[%22plugins%22]},%22landingPage%22:%22/wp-admin/plugins.php%22,%22preferredVersions%22:{%22wp%22:%22beta%22,%22php%22:%228.0%22},%22steps%22:[{%22step%22:%22login%22},{%22step%22:%22writeFile%22,%22path%22:%22/wordpress/wp-content/plugins/0-plugin.php%22,%22data%22:{%22resource%22:%22url%22,%22url%22:%22https://gist.githubusercontent.com/ndiego/456b74b243d86c97cda89264c68cbdee/raw/ff00cf25e6eebe4f5a4eaecff10286f71e65340b/block-hooks-demo.php%22}},{%22step%22:%22activatePlugin%22,%22pluginName%22:%22Block%20Hooks%20Demo%22,%22pluginPath%22:%220-plugin.php%22}]}) উদাহরণটি দেখায় কীভাবে একটি Gist-এর কোড থেকে প্লাগইন লোড করতে হয়।
+GitHub থেকে প্লাগইনের একটি PHP ফাইল ডাউনলোড করে সক্রিয় করতে [Block Hooks Demo Blueprint](https://playground.wordpress.net/#%7B%22landingPage%22%3A%22%2Fwp-admin%2Fplugins.php%22%2C%22login%22%3Atrue%2C%22steps%22%3A%5B%7B%22step%22%3A%22writeFile%22%2C%22path%22%3A%22%2Fwordpress%2Fwp-content%2Fplugins%2F0-plugin.php%22%2C%22data%22%3A%7B%22resource%22%3A%22url%22%2C%22url%22%3A%22https%3A%2F%2Fraw.githubusercontent.com%2Fwordpress%2Fblueprints%2Ftrunk%2Fblueprints%2Finstall-plugin-from-gist%2Fblock-hooks-demo.php%22%7D%7D%2C%7B%22step%22%3A%22activatePlugin%22%2C%22pluginName%22%3A%22Block%20Hooks%20Demo%22%2C%22pluginPath%22%3A%220-plugin.php%22%7D%5D%7D) রান করুন। **Plugins** স্ক্রিনে Block Hooks Demo সক্রিয় আছে কি না যাচাই করুন।
 
 </div>
 
@@ -223,7 +223,7 @@ When providing a link to a WordPress Playground instance with some plugins activ
 <!--
 Some useful tools and resources provided by the Playground project to work with blueprints are:
 
-- Check the [Blueprints Gallery](https://github.com/WordPress/blueprints/blob/trunk/GALLERY.md) to explore real-world code examples of using WordPress Playground to launch a WordPress site with a variety of setups.
+- Check the [Blueprints Gallery](https://wordpress.github.io/blueprints/) to explore real-world code examples of using WordPress Playground to launch a WordPress site with a variety of setups.
 - The [WordPress Playground Step Library](https://akirk.github.io/playground-step-library/#) tool provides a visual interface to drag or click the steps to create a blueprint for WordPress Playground. You can also create your own steps!
 - The [Blueprints builder](https://playground.wordpress.net/builder/builder.html) tool allows you edit your blueprint online and run it directly in a Playground instance.
 -->
@@ -232,7 +232,7 @@ Some useful tools and resources provided by the Playground project to work with 
 
 ব্লুপ্রিন্ট নিয়ে কাজ করার জন্য প্লেগ্রাউন্ড প্রজেক্ট কর্তৃক প্রদত্ত কিছু দরকারী টুল এবং রিসোর্স হলো:
 
-- বিভিন্ন ধরনের সেটআপ সহ ওয়ার্ডপ্রেস সাইট লঞ্চ করার বাস্তব উদাহরণ দেখতে [ব্লুপ্রিন্ট গ্যালারি](https://github.com/WordPress/blueprints/blob/trunk/GALLERY.md) দেখুন।
+- বিভিন্ন ধরনের সেটআপ সহ ওয়ার্ডপ্রেস সাইট লঞ্চ করার বাস্তব উদাহরণ দেখতে [ব্লুপ্রিন্ট গ্যালারি](https://wordpress.github.io/blueprints/) দেখুন।
 - [ওয়ার্ডপ্রেস প্লেগ্রাউন্ড স্টেপ লাইব্রেরি](https://akirk.github.io/playground-step-library/#) টুলটি ওয়ার্ডপ্রেস প্লেগ্রাউন্ডের জন্য ব্লুপ্রিন্ট তৈরি করতে ড্র্যাগ বা ক্লিকের মাধ্যমে একটি ভিজ্যুয়াল ইন্টারফেস প্রদান করে। আপনি নিজের ধাপও তৈরি করতে পারেন!
 - [ব্লুপ্রিন্ট বিল্ডার](https://playground.wordpress.net/builder/builder.html) টুলটি আপনাকে আপনার ব্লুপ্রিন্ট অনলাইনে এডিট করতে এবং সরাসরি একটি প্লেগ্রাউন্ড ইনস্ট্যান্সে চালাতে দেয়।
 
@@ -413,11 +413,11 @@ Here's a little demo of this workflow in action:
 <p></p>
 
 <!--
-Check [About Playground > Build > Synchronize your playground instance with a local folder and create GitHub Pull Requests](/about/build#synchronize-your-playground-instance-with-a-local-folder-and-create-github-pull-requests) for more info.
+Check [About Playground > Build > Synchronize your playground instance with a local folder and create GitHub Pull Requests](/about/build#synchronize-your-playground-with-a-local-folder-and-create-github-pull-requests) for more info.
 -->
 
 <div class="callout callout-info">
 
-আরও তথ্যের জন্য [প্লেগ্রাউন্ড সম্পর্কে &gt; তৈরি করুন &gt; আপনার লোকাল ফোল্ডারের সাথে প্লেগ্রাউন্ড ইনস্ট্যান্স সিনক্রোনাইজ করুন এবং গিটহাব পুল রিকোয়েস্ট তৈরি করুন](/about/build#synchronize-your-playground-instance-with-a-local-folder-and-create-github-pull-requests) দেখুন।
+আরও তথ্যের জন্য [প্লেগ্রাউন্ড সম্পর্কে &gt; তৈরি করুন &gt; আপনার লোকাল ফোল্ডারের সাথে প্লেগ্রাউন্ড ইনস্ট্যান্স সিনক্রোনাইজ করুন এবং গিটহাব পুল রিকোয়েস্ট তৈরি করুন](/about/build#synchronize-your-playground-with-a-local-folder-and-create-github-pull-requests) দেখুন।
 
 </div>
