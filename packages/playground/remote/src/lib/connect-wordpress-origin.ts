@@ -12,11 +12,13 @@ import {
 import { joinPaths } from '@php-wasm/util';
 import { runtimeStaticAssetsDirectory } from './wordpress-static-assets';
 import { getWordPressBridgePath } from './wordpress-bridge-path';
+import {
+	mountWordPressBridge,
+	RUNTIME_PARTITION_LOCK_PREFIX,
+} from './mount-wordpress-bridge';
+import type { WordPressBridgeResponse } from './mount-wordpress-bridge';
 // @ts-ignore -- Provided by Vite.
 import { buildVersion } from 'virtual:remote-config';
-
-export const PARTITION_PROBE_CHANNEL_NAME = 'playground-partition-probe';
-export const RUNTIME_PARTITION_LOCK_PREFIX = 'playground-runtime-partition:';
 
 /**
  * Connect WordPress HTTP requests on a separate origin to this app-origin PHP worker.
@@ -67,60 +69,11 @@ export async function connectWordPressOrigin(
 	client: RemoteAPI<PlaygroundWorkerEndpoint>,
 	scope: string
 ) {
-	const bridge = document.createElement('iframe');
-	bridge.hidden = true;
-	bridge.title = 'WordPress bridge';
-	bridge.src = getWordPressBridgeUrl(scope).href;
-	await new Promise<void>((resolve, reject) => {
-		const timeout = setTimeout(() => {
-			window.removeEventListener('message', onMessage);
-			bridge.remove();
-			reject(new Error('WordPress bridge did not start.'));
-		}, 30000);
-		/**
-		 * Handle this bridge's startup message or one request for its PHP instance.
-		 *
-		 * Checking the source window as well as the origin excludes other iframes
-		 * on the shared WordPress origin. Check both the message scope and the URL
-		 * scope: a valid bridge must not choose a different PHP instance by changing
-		 * either field. Copy only HTTP request fields into requestStreamed(), and
-		 * return only staticAssetsDirectory for the metadata operation. Keep the
-		 * requestId unchanged so the service worker can match concurrent replies.
-		 */
-		async function onMessage(event: MessageEvent) {
-			if (
-				event.source !== bridge.contentWindow ||
-				event.origin !== wordPressSiteUrl ||
-				event.data?.scope !== scope
-			)
-				return;
-			if (event.data.type === 'wordpress-bridge-ready') {
-				clearTimeout(timeout);
-				resolve();
-				return;
-			}
-			if (event.data.type !== 'wordpress-bridge-request') return;
-			const result = await handleWordPressBridgeRequest(
-				client,
-				scope,
-				event.data
-			);
-			if (!result) return;
-			bridge.contentWindow!.postMessage(
-				{
-					type: 'wordpress-bridge-response',
-					scope,
-					requestId: event.data.requestId,
-					response: result.response,
-				},
-				wordPressSiteUrl,
-				result.transfer
-			);
-		}
-		window.addEventListener('message', onMessage);
-		document.body.append(bridge);
-	});
-	listenForWordPressPopupRelay(client, scope);
+	await mountWordPressBridge(
+		scope,
+		getWordPressBridgeUrl(scope).href,
+		(data) => handleWordPressBridgeRequest(client, scope, data)
+	);
 	// Explicitly reject this site's app-origin HTTP route so /scope:site-a/ cannot
 	// render its WordPress HTML with app storage access. Only the sandbox bridge above
 	// may send this site's HTTP requests to PHP. Keep this listener with the
@@ -139,44 +92,35 @@ export async function connectWordPressOrigin(
 }
 
 /**
- * Relay HTTP requests from top-level popup tabs on playgroundOrigin when this
- * runtime runs inside a cross-site iframe's storage partition.
- *
- * A new tab opened from an embedded Playground gets an unpartitioned service
- * worker that cannot reach this partitioned PHP worker. Trusted popup windows
- * on playgroundOrigin probe whether they share our partition via BroadcastChannel
- * and, when partitioned, forward the same narrow HTTP/metadata bridge messages
- * handled by connectWordPressOrigin().
+ * Hold a partition-scoped Web Lock so top-level popups can detect whether they
+ * share this runtime's storage partition without messaging overhead.
+ */
+export function holdRuntimePartitionLock(scope: string) {
+	if (typeof navigator === 'undefined' || !navigator.locks?.request) return;
+	void navigator.locks
+		.request(
+			`${RUNTIME_PARTITION_LOCK_PREFIX}${scope}`,
+			() => new Promise<void>(() => {})
+		)
+		.catch(() => {});
+}
+
+/**
+ * Relay HTTP/metadata requests from top-level popup tabs on playgroundOrigin
+ * when this runtime runs inside a cross-origin iframe's storage partition.
  */
 export function listenForWordPressPopupRelay(
 	client: RemoteAPI<PlaygroundWorkerEndpoint>,
 	scope: string,
 	singleOriginServiceWorkerUrl?: string
 ) {
-	let probeChannel: BroadcastChannel | null = null;
-	const bridgeUrl =
-		wordPressSiteUrl !== playgroundOrigin
-			? getWordPressBridgeUrl(scope).href
-			: null;
-	const serviceWorkerUrl =
-		wordPressSiteUrl === playgroundOrigin
-			? (singleOriginServiceWorkerUrl ?? null)
-			: null;
-
-	// Hold a partition-scoped Web Lock for this runtime's lifetime so popups
-	// in the same storage partition can detect it deterministically without
-	// relying on a BroadcastChannel timing window.
-	if (
-		typeof navigator !== 'undefined' &&
-		typeof navigator.locks?.request === 'function'
-	) {
-		void navigator.locks
-			.request(
-				`${RUNTIME_PARTITION_LOCK_PREFIX}${scope}`,
-				() => new Promise<void>(() => {})
-			)
-			.catch(() => {});
-	}
+	const isSplitOrigin = wordPressSiteUrl !== playgroundOrigin;
+	const bridgeUrl = isSplitOrigin ? getWordPressBridgeUrl(scope).href : null;
+	const serviceWorkerUrl = isSplitOrigin
+		? null
+		: (singleOriginServiceWorkerUrl ?? null);
+	let bridgeOwner: Window | null = null;
+	const readyWaiters: MessagePort[] = [];
 
 	window.addEventListener('message', async (event) => {
 		if (
@@ -187,51 +131,43 @@ export function listenForWordPressPopupRelay(
 		) {
 			return;
 		}
-		const source = event.source as Window;
-		if (event.data.type === 'wordpress-popup-partition-probe') {
-			const { probeId } = event.data;
-			if (typeof probeId !== 'string') return;
-			if (typeof BroadcastChannel === 'function') {
-				probeChannel ??= new BroadcastChannel(
-					PARTITION_PROBE_CHANNEL_NAME
+		const replyPort = event.ports[0];
+		switch (event.data.type) {
+			case 'wordpress-popup-connect':
+				if (!replyPort) return;
+				replyPort.postMessage({ bridgeUrl, serviceWorkerUrl });
+				replyPort.close();
+				return;
+			case 'wordpress-popup-bridge-ready':
+				bridgeOwner = event.source as Window;
+				for (const port of readyWaiters.splice(0)) {
+					port.postMessage(true);
+					port.close();
+				}
+				return;
+			case 'wordpress-popup-wait-ready':
+				if (!replyPort) return;
+				if (bridgeOwner && !bridgeOwner.closed) {
+					replyPort.postMessage(true);
+					replyPort.close();
+				} else {
+					readyWaiters.push(replyPort);
+				}
+				return;
+			case 'wordpress-popup-bridge-request': {
+				if (!replyPort) return;
+				const result = await handleWordPressBridgeRequest(
+					client,
+					scope,
+					event.data
 				);
-				probeChannel.postMessage({
-					type: 'wordpress-popup-partition-probe-echo',
-					scope,
-					probeId,
-				});
+				replyPort.postMessage(
+					result?.response ?? null,
+					result?.transfer ?? []
+				);
+				replyPort.close();
 			}
-			source.postMessage(
-				{
-					type: 'wordpress-popup-partition-probe-ack',
-					scope,
-					probeId,
-					bridgeUrl,
-					serviceWorkerUrl,
-				},
-				playgroundOrigin
-			);
-			return;
 		}
-		if (event.data.type !== 'wordpress-popup-bridge-request') {
-			return;
-		}
-		const result = await handleWordPressBridgeRequest(
-			client,
-			scope,
-			event.data
-		);
-		if (!result) return;
-		source.postMessage(
-			{
-				type: 'wordpress-popup-bridge-response',
-				scope,
-				requestId: event.data.requestId,
-				response: result.response,
-			},
-			playgroundOrigin,
-			result.transfer
-		);
 	});
 }
 
@@ -239,7 +175,7 @@ async function handleWordPressBridgeRequest(
 	client: RemoteAPI<PlaygroundWorkerEndpoint>,
 	scope: string,
 	data: { method?: string; args?: any[] }
-): Promise<{ response: any; transfer: Transferable[] } | null> {
+): Promise<WordPressBridgeResponse | null> {
 	const { method } = data;
 	let response;
 	const transfer: Transferable[] = [];

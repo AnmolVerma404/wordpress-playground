@@ -1,5 +1,6 @@
 import {
 	connectWordPressOrigin,
+	holdRuntimePartitionLock,
 	listenForWordPressPopupRelay,
 } from './connect-wordpress-origin';
 import { wordPressSiteUrl, usesMultiReleaseDirectoryLayout } from './config';
@@ -576,9 +577,10 @@ export async function bootPlaygroundRemote() {
 		 * already have a direct service-worker connection and need no window relay.
 		 */
 		async boot(options) {
+			const embedded = isCrossOriginEmbedded();
 			const bootOptions = {
 				...options,
-				isCrossOriginEmbedded: isCrossOriginEmbedded(),
+				isCrossOriginEmbedded: embedded,
 			};
 			if (sharedRuntime) {
 				runStartupBlueprint =
@@ -589,83 +591,84 @@ export async function bootPlaygroundRemote() {
 
 			if (wordPressSiteUrl !== origin) {
 				await connectWordPressOrigin(phpWorkerApi, options.scope!);
-			} else {
-				if (options.scope) {
+			} else if (!sharedRuntime) {
+				// Dedicated runtimes retain the existing window relay.
+				navigator.serviceWorker.addEventListener(
+					'message',
+					async function onMessage(event) {
+						/**
+						 * Ignore events meant for other PHP instances to
+						 * avoid handling the same event twice.
+						 *
+						 * This is important because the service worker posts the
+						 * same message to all application instances across all browser tabs.
+						 */
+						if (
+							options.scope &&
+							event.data.scope !== options.scope
+						) {
+							return;
+						}
+
+						const args = event.data.args || [];
+						const method = event.data
+							.method as keyof PlaygroundWorkerEndpoint;
+
+						if (method === 'request') {
+							const streamedResponse = await (
+								phpWorkerApi.requestStreamed as any
+							)(...args);
+							const httpStatusCode =
+								await streamedResponse.httpStatusCode;
+							const headers = await streamedResponse.headers;
+
+							/**
+							 * ReadableStreams are transferable, but cannot be
+							 * transferred to the service worker.
+							 *
+							 * In Chrome, ServiceWorker.postMessage() silently drops the entire
+							 * message when the transfer list contains a ReadableStream.
+							 * The call succeeds and the stream detaches from the sender,
+							 * but the message never arrives at the service worker.
+							 *
+							 * To work around this, we bridge the body stream via a MessagePort.
+							 *
+							 * See:
+							 * * https://github.com/whatwg/streams/issues/1063
+							 * * https://github.com/whatwg/streams/issues/276
+							 * * https://groups.google.com/a/chromium.org/g/chromium-discuss/c/90Esr_dE6U4
+							 */
+							const bodyPort = streamToPort(
+								streamedResponse.stdout
+							);
+							(event.source! as ServiceWorker).postMessage(
+								responseTo(event.data.requestId, {
+									httpStatusCode,
+									headers,
+									bodyPort,
+								}),
+								[bodyPort]
+							);
+						} else {
+							const result = await (
+								phpWorkerApi[method] as (...args: any[]) => any
+							)(...args);
+							event.source!.postMessage(
+								responseTo(event.data.requestId, result)
+							);
+						}
+					}
+				);
+			}
+			if (options.scope) {
+				holdRuntimePartitionLock(options.scope);
+				if (embedded) {
 					listenForWordPressPopupRelay(
 						phpWorkerApi,
 						options.scope,
-						serviceWorkerUrl.href
-					);
-				}
-				if (!sharedRuntime) {
-					// Dedicated runtimes retain the existing window relay.
-					navigator.serviceWorker.addEventListener(
-						'message',
-						async function onMessage(event) {
-							/**
-							 * Ignore events meant for other PHP instances to
-							 * avoid handling the same event twice.
-							 *
-							 * This is important because the service worker posts the
-							 * same message to all application instances across all browser tabs.
-							 */
-							if (
-								options.scope &&
-								event.data.scope !== options.scope
-							) {
-								return;
-							}
-
-							const args = event.data.args || [];
-							const method = event.data
-								.method as keyof PlaygroundWorkerEndpoint;
-
-							if (method === 'request') {
-								const streamedResponse = await (
-									phpWorkerApi.requestStreamed as any
-								)(...args);
-								const httpStatusCode =
-									await streamedResponse.httpStatusCode;
-								const headers = await streamedResponse.headers;
-
-								/**
-								 * ReadableStreams are transferable, but cannot be
-								 * transferred to the service worker.
-								 *
-								 * In Chrome, ServiceWorker.postMessage() silently drops the entire
-								 * message when the transfer list contains a ReadableStream.
-								 * The call succeeds and the stream detaches from the sender,
-								 * but the message never arrives at the service worker.
-								 *
-								 * To work around this, we bridge the body stream via a MessagePort.
-								 *
-								 * See:
-								 * * https://github.com/whatwg/streams/issues/1063
-								 * * https://github.com/whatwg/streams/issues/276
-								 * * https://groups.google.com/a/chromium.org/g/chromium-discuss/c/90Esr_dE6U4
-								 */
-								const bodyPort = streamToPort(
-									streamedResponse.stdout
-								);
-								(event.source! as ServiceWorker).postMessage(
-									responseTo(event.data.requestId, {
-										httpStatusCode,
-										headers,
-										bodyPort,
-									}),
-									[bodyPort]
-								);
-							} else {
-								const result = await (
-									phpWorkerApi[method] as (
-										...args: any[]
-									) => any
-								)(...args);
-								event.source!.postMessage(
-									responseTo(event.data.requestId, result)
-								);
-							}
-						}
+						wordPressSiteUrl === origin
+							? serviceWorkerUrl.href
+							: undefined
 					);
 				}
 			}

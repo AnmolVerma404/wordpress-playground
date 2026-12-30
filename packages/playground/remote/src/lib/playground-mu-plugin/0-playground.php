@@ -234,21 +234,13 @@ function playground_legacy_preview_windows() {
 						<?php if (defined('PLAYGROUND_IS_CROSS_ORIGIN_EMBED') && PLAYGROUND_IS_CROSS_ORIGIN_EMBED) : ?>
 						try {
 							const parsed = new URL(url, location.href);
-							const parentOrigin = <?php echo json_encode(defined('PLAYGROUND_PARENT_ORIGIN') ? PLAYGROUND_PARENT_ORIGIN : null); ?>;
-							if (
-								parentOrigin &&
-								parentOrigin !== location.origin &&
-								parsed.origin === location.origin &&
-								parsed.pathname.startsWith('/scope:')
-							) {
-								targetUrl = new URL(
-									parsed.pathname + parsed.search + parsed.hash,
-									parentOrigin
-								).href;
+							const parentOrigin = <?php echo json_encode(defined('PLAYGROUND_PARENT_ORIGIN') ? PLAYGROUND_PARENT_ORIGIN : null); ?> || location.origin;
+							if (parsed.origin === location.origin && parsed.pathname.startsWith('/scope:')) {
+								targetUrl = parentOrigin !== location.origin
+									? new URL(parsed.pathname + parsed.search + parsed.hash, parentOrigin).href
+									: new URL('/wordpress-popup.html#' + parsed.href, parentOrigin).href;
 							}
-						} catch {
-							// Keep original URL on parse errors.
-						}
+						} catch {}
 						<?php endif; ?>
 						popup.location.href = targetUrl;
 					},
@@ -332,10 +324,8 @@ add_action('admin_head', 'playground_add_target_blank_to_external_links');
 
 /**
  * Route same-scope new-tab links through the app-origin popup wrapper while
- * preserving window.opener so cross-origin embedded Playgrounds can relay
- * requests across Chrome's third-party storage partition boundary.
- *
- * External links are never rewritten and keep their original rel/noopener.
+ * keeping window.opener so cross-origin embedded Playgrounds can relay requests
+ * across storage partitions. External links keep their original rel/noopener.
  */
 function playground_handle_scoped_new_tab_links() {
 	if (
@@ -347,32 +337,18 @@ function playground_handle_scoped_new_tab_links() {
 	) {
 		return;
 	}
-
 	?>
 	<script>
 		(function () {
-			if (window === window.top) {
-				return;
-			}
+			if (window === window.top) return;
 			const scopeMatch = location.pathname.match(/^\/scope:([^/]+)(?:\/|$)/);
-			if (!scopeMatch) {
-				return;
-			}
+			if (!scopeMatch) return;
 			const scopePrefix = '/scope:' + scopeMatch[1];
 			const parentOrigin = <?php echo json_encode(defined('PLAYGROUND_PARENT_ORIGIN') ? PLAYGROUND_PARENT_ORIGIN : null); ?> || location.origin;
+			const ignoredTargets = new Set(['', '_self', '_parent', '_top', 'wordpress-playground']);
 
 			function isNewTabTarget(target) {
-				if (!target) {
-					return false;
-				}
-				const normalized = target.trim().toLowerCase();
-				return (
-					normalized !== '' &&
-					normalized !== '_self' &&
-					normalized !== '_parent' &&
-					normalized !== '_top' &&
-					normalized !== 'wordpress-playground'
-				);
+				return typeof target === 'string' && !ignoredTargets.has(target.trim().toLowerCase());
 			}
 
 			function toScopedPopupUrl(rawUrl) {
@@ -382,29 +358,19 @@ function playground_handle_scoped_new_tab_links() {
 				} catch {
 					return null;
 				}
-				const isSameScope =
-					parsed.origin === location.origin &&
-					(parsed.pathname === scopePrefix ||
-						parsed.pathname.startsWith(scopePrefix + '/'));
-				if (!isSameScope) {
+				if (
+					parsed.origin !== location.origin ||
+					(parsed.pathname !== scopePrefix && !parsed.pathname.startsWith(scopePrefix + '/'))
+				) {
 					return null;
 				}
-				if (parentOrigin !== location.origin) {
-					return new URL(
-						parsed.pathname + parsed.search + parsed.hash,
-						parentOrigin
-					).href;
-				}
-				return new URL(
-					'/wordpress-popup.html#' + parsed.href,
-					parentOrigin
-				).href;
+				return parentOrigin !== location.origin
+					? new URL(parsed.pathname + parsed.search + parsed.hash, parentOrigin).href
+					: new URL('/wordpress-popup.html#' + parsed.href, parentOrigin).href;
 			}
 
 			function stripNoopenerFeatures(features) {
-				if (typeof features !== 'string' || !features) {
-					return features;
-				}
+				if (typeof features !== 'string' || !features) return features;
 				return features
 					.split(',')
 					.map((part) => part.trim())
@@ -428,19 +394,10 @@ function playground_handle_scoped_new_tab_links() {
 					return;
 				}
 				const anchor = event.target.closest('a[href]');
-				if (!anchor || anchor.hasAttribute('download')) {
-					return;
-				}
-				const target = anchor.getAttribute('target') || '';
-				if (!isNewTabTarget(target)) {
-					return;
-				}
+				const target = anchor?.getAttribute('target') || '';
+				if (!anchor || anchor.hasAttribute('download') || !isNewTabTarget(target)) return;
 				const popupUrl = toScopedPopupUrl(anchor.href);
-				if (!popupUrl) {
-					return;
-				}
-				const popup = window.open(popupUrl, target);
-				if (popup) {
+				if (popupUrl && window.open(popupUrl, target)) {
 					event.preventDefault();
 				}
 			});
@@ -448,22 +405,13 @@ function playground_handle_scoped_new_tab_links() {
 			const originalOpen = window.open;
 			window.open = function (url, target, features) {
 				const rawUrl = url instanceof URL ? url.href : url;
-				if (typeof rawUrl === 'string' && rawUrl !== '') {
-					const effectiveTarget =
-						typeof target === 'string' && target !== ''
-							? target
-							: '_blank';
-					if (isNewTabTarget(effectiveTarget)) {
-						const popupUrl = toScopedPopupUrl(rawUrl);
-						if (popupUrl) {
-							return originalOpen.call(
-								window,
-								popupUrl,
-								effectiveTarget,
-								stripNoopenerFeatures(features)
-							);
-						}
-					}
+				const effectiveTarget = typeof target === 'string' && target !== '' ? target : '_blank';
+				const popupUrl =
+					typeof rawUrl === 'string' && rawUrl !== '' && isNewTabTarget(effectiveTarget)
+						? toScopedPopupUrl(rawUrl)
+						: null;
+				if (popupUrl) {
+					return originalOpen.call(window, popupUrl, effectiveTarget, stripNoopenerFeatures(features));
 				}
 				return originalOpen.apply(window, arguments);
 			};

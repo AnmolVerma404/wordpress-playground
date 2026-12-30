@@ -102,16 +102,13 @@ describe('WordPress popup cross-partition opener bridge', () => {
 		vi.resetModules();
 	});
 
-	it('attaches a hidden bridge and relays requests when opener is in another partition', async () => {
-		config.playgroundOrigin = 'https://playground.wordpress.net';
-		config.wordPressSiteUrl = 'https://wpsandbox.wordpress.net';
-
-		const windowListeners = new Set<(event: MessageEvent) => void>();
-		const openerPostMessage = vi.fn();
-		const openerRemote = {
-			closed: false,
-			postMessage: openerPostMessage,
-		} as unknown as Window;
+	function createPopupEnv(
+		url: string,
+		openerPostMessage: ReturnType<typeof vi.fn>,
+		locks?: { request: ReturnType<typeof vi.fn> }
+	) {
+		const listeners = new Map<string, Set<(event: any) => void>>();
+		const openerRemote = { closed: false, postMessage: openerPostMessage };
 		const bridgePostMessage = vi.fn();
 		const bridgeIframe = {
 			hidden: false,
@@ -122,205 +119,10 @@ describe('WordPress popup cross-partition opener bridge', () => {
 		};
 		const appended: unknown[] = [];
 		const frame = { allow: '', src: '' };
+		const createElement = vi.fn(() => bridgeIframe);
+		const loc = new URL(url);
 
-		class IsolatedBroadcastChannel {
-			addEventListener() {}
-			postMessage() {}
-			close() {}
-		}
-
-		vi.stubGlobal('BroadcastChannel', IsolatedBroadcastChannel);
-		vi.stubGlobal(
-			'location',
-			new URL(
-				'https://playground.wordpress.net/scope:embedded/sample-page/'
-			)
-		);
-		vi.stubGlobal('document', {
-			querySelector: () => frame,
-			createElement: () => bridgeIframe,
-			body: { append: (el: unknown) => appended.push(el) },
-		});
-		vi.stubGlobal('window', {
-			opener: { closed: false, parent: openerRemote },
-			addEventListener: (
-				type: string,
-				listener: (event: MessageEvent) => void
-			) => {
-				if (type === 'message') {
-					windowListeners.add(listener);
-				}
-			},
-			removeEventListener: (
-				type: string,
-				listener: (event: MessageEvent) => void
-			) => {
-				if (type === 'message') {
-					windowListeners.delete(listener);
-				}
-			},
-		});
-
-		const dispatchMessage = (event: Partial<MessageEvent>) => {
-			for (const listener of [...windowListeners]) {
-				listener(event as MessageEvent);
-			}
-		};
-
-		const { bootWordPressPopup } = await import('./wordpress-popup');
-		bootWordPressPopup();
-
-		expect(openerPostMessage).toHaveBeenCalledWith(
-			expect.objectContaining({
-				type: 'wordpress-popup-partition-probe',
-				scope: 'embedded',
-			}),
-			'https://playground.wordpress.net'
-		);
-		const probeId = openerPostMessage.mock.calls[0][0].probeId;
-
-		dispatchMessage({
-			origin: 'https://playground.wordpress.net',
-			source: openerRemote as unknown as MessageEventSource,
-			data: {
-				type: 'wordpress-popup-partition-probe-ack',
-				scope: 'embedded',
-				probeId,
-				bridgeUrl:
-					'https://wpsandbox.wordpress.net/wordpress-bridge-v1.html?scope=embedded',
-			},
-		});
-
-		await vi.waitFor(() => {
-			expect(appended).toHaveLength(1);
-		});
-		expect(bridgeIframe.src).toBe(
-			'https://wpsandbox.wordpress.net/wordpress-bridge-v1.html?scope=embedded'
-		);
-		expect(frame.src).toBe('');
-
-		dispatchMessage({
-			origin: 'https://wpsandbox.wordpress.net',
-			source: bridgeIframe.contentWindow as unknown as MessageEventSource,
-			data: {
-				type: 'wordpress-bridge-ready',
-				scope: 'embedded',
-			},
-		});
-
-		await vi.waitFor(() => {
-			expect(frame.src).toBe(
-				'https://wpsandbox.wordpress.net/scope:embedded/sample-page/'
-			);
-		});
-
-		dispatchMessage({
-			origin: 'https://wpsandbox.wordpress.net',
-			source: bridgeIframe.contentWindow as unknown as MessageEventSource,
-			data: {
-				type: 'wordpress-bridge-request',
-				scope: 'embedded',
-				requestId: 42,
-				method: 'request',
-				args: [
-					{
-						url: 'https://wpsandbox.wordpress.net/scope:embedded/sample-page/',
-					},
-				],
-			},
-		});
-
-		expect(openerPostMessage).toHaveBeenCalledWith(
-			expect.objectContaining({
-				type: 'wordpress-popup-bridge-request',
-				scope: 'embedded',
-				requestId: 42,
-				method: 'request',
-			}),
-			'https://playground.wordpress.net'
-		);
-
-		dispatchMessage({
-			origin: 'https://playground.wordpress.net',
-			source: openerRemote as unknown as MessageEventSource,
-			data: {
-				type: 'wordpress-popup-bridge-response',
-				scope: 'embedded',
-				requestId: 42,
-				response: { httpStatusCode: 200, headers: {} },
-			},
-		});
-
-		expect(bridgePostMessage).toHaveBeenCalledWith(
-			{
-				type: 'wordpress-bridge-response',
-				scope: 'embedded',
-				requestId: 42,
-				response: { httpStatusCode: 200, headers: {} },
-			},
-			'https://wpsandbox.wordpress.net',
-			[]
-		);
-
-		(openerRemote as { closed: boolean }).closed = true;
-		dispatchMessage({
-			origin: 'https://wpsandbox.wordpress.net',
-			source: bridgeIframe.contentWindow as unknown as MessageEventSource,
-			data: {
-				type: 'wordpress-bridge-request',
-				scope: 'embedded',
-				requestId: 43,
-				method: 'request',
-				args: [
-					{
-						url: 'https://wpsandbox.wordpress.net/scope:embedded/sample-page/',
-					},
-				],
-			},
-		});
-
-		expect(bridgePostMessage).toHaveBeenCalledWith(
-			expect.objectContaining({
-				type: 'wordpress-bridge-response',
-				scope: 'embedded',
-				requestId: 43,
-				response: expect.objectContaining({ httpStatusCode: 503 }),
-			}),
-			'https://wpsandbox.wordpress.net'
-		);
-	});
-
-	it('skips creating a duplicate bridge when opener shares the same partition', async () => {
-		config.playgroundOrigin = 'https://playground.wordpress.net';
-		config.wordPressSiteUrl = 'https://wpsandbox.wordpress.net';
-
-		const windowListeners = new Set<(event: MessageEvent) => void>();
-		const bcListeners = new Set<(event: MessageEvent) => void>();
-		const openerPostMessage = vi.fn();
-		const openerRemote = {
-			closed: false,
-			postMessage: openerPostMessage,
-		} as unknown as Window;
-		const appended: unknown[] = [];
-		const frame = { allow: '', src: '' };
-
-		class SharedBroadcastChannel {
-			addEventListener(
-				type: string,
-				listener: (event: MessageEvent) => void
-			) {
-				if (type === 'message') bcListeners.add(listener);
-			}
-			postMessage() {}
-			close() {}
-		}
-
-		vi.stubGlobal('BroadcastChannel', SharedBroadcastChannel);
-		vi.stubGlobal(
-			'location',
-			new URL('https://playground.wordpress.net/scope:same/sample-page/')
-		);
-		const createElement = vi.fn();
+		vi.stubGlobal('location', loc);
 		vi.stubGlobal('document', {
 			querySelector: () => frame,
 			createElement,
@@ -328,53 +130,262 @@ describe('WordPress popup cross-partition opener bridge', () => {
 		});
 		vi.stubGlobal('window', {
 			opener: { closed: false, parent: openerRemote },
-			addEventListener: (
-				type: string,
-				listener: (event: MessageEvent) => void
-			) => {
-				if (type === 'message') windowListeners.add(listener);
+			addEventListener: (type: string, cb: (e: any) => void) => {
+				(
+					listeners.get(type) ??
+					listeners.set(type, new Set()).get(type)!
+				).add(cb);
 			},
-			removeEventListener: (
-				type: string,
-				listener: (event: MessageEvent) => void
-			) => {
-				if (type === 'message') windowListeners.delete(listener);
+			removeEventListener: (type: string, cb: (e: any) => void) => {
+				listeners.get(type)?.delete(cb);
+			},
+		});
+		if (locks) vi.stubGlobal('navigator', { locks });
+
+		const dispatch = (type: string, event: Record<string, unknown>) => {
+			for (const cb of [...(listeners.get(type) ?? [])]) cb(event);
+		};
+		return {
+			loc,
+			frame,
+			openerRemote,
+			bridgeIframe,
+			bridgePostMessage,
+			appended,
+			createElement,
+			dispatch,
+			sendBridge: (data: Record<string, unknown>) =>
+				dispatch('message', {
+					origin: config.wordPressSiteUrl,
+					source: bridgeIframe.contentWindow,
+					data,
+				}),
+		};
+	}
+
+	it('attaches a hidden bridge and relays requests when opener is in another partition', async () => {
+		config.playgroundOrigin = 'https://playground.wordpress.net';
+		config.wordPressSiteUrl = 'https://wpsandbox.wordpress.net';
+		const bridgeUrl =
+			'https://wpsandbox.wordpress.net/wordpress-bridge-v1.html?scope=embedded';
+		const pageUrl =
+			'https://wpsandbox.wordpress.net/scope:embedded/sample-page/';
+
+		const env = createPopupEnv(
+			'https://playground.wordpress.net/scope:embedded/sample-page/',
+			vi.fn((data: any, _origin: string, transfer?: MessagePort[]) => {
+				if (data.type === 'wordpress-popup-connect') {
+					transfer?.[0]?.postMessage({ bridgeUrl });
+				} else if (data.type === 'wordpress-popup-bridge-request') {
+					transfer?.[0]?.postMessage({
+						httpStatusCode: 200,
+						headers: {},
+					});
+				}
+			})
+		);
+
+		const { bootWordPressPopup } = await import('./wordpress-popup');
+		bootWordPressPopup();
+
+		await vi.waitFor(() => expect(env.appended).toHaveLength(1));
+		expect(env.bridgeIframe.src).toBe(bridgeUrl);
+		expect(env.frame.src).toBe('');
+
+		env.sendBridge({ type: 'wordpress-bridge-ready', scope: 'embedded' });
+		await vi.waitFor(() => expect(env.frame.src).toBe(pageUrl));
+
+		env.sendBridge({
+			type: 'wordpress-bridge-request',
+			scope: 'embedded',
+			requestId: 42,
+			method: 'request',
+			args: [{ url: pageUrl }],
+		});
+		await vi.waitFor(() =>
+			expect(env.bridgePostMessage).toHaveBeenCalledWith(
+				{
+					type: 'wordpress-bridge-response',
+					scope: 'embedded',
+					requestId: 42,
+					response: { httpStatusCode: 200, headers: {} },
+				},
+				config.wordPressSiteUrl,
+				[]
+			)
+		);
+
+		env.openerRemote.closed = true;
+		env.sendBridge({
+			type: 'wordpress-bridge-request',
+			scope: 'embedded',
+			requestId: 43,
+			method: 'request',
+			args: [{ url: pageUrl }],
+		});
+		await vi.waitFor(() =>
+			expect(env.bridgePostMessage).toHaveBeenCalledWith(
+				expect.objectContaining({
+					type: 'wordpress-bridge-response',
+					scope: 'embedded',
+					requestId: 43,
+					response: expect.objectContaining({ httpStatusCode: 503 }),
+				}),
+				config.wordPressSiteUrl,
+				[]
+			)
+		);
+	});
+
+	it('skips creating a duplicate bridge when the runtime lock is in the same partition', async () => {
+		config.playgroundOrigin = 'https://playground.wordpress.net';
+		config.wordPressSiteUrl = 'https://wpsandbox.wordpress.net';
+
+		const openerPostMessage = vi.fn();
+		const env = createPopupEnv(
+			'https://playground.wordpress.net/scope:same/sample-page/',
+			openerPostMessage,
+			{
+				request: vi.fn((_name, _opts, cb) => Promise.resolve(cb(null))),
+			}
+		);
+
+		const { bootWordPressPopup } = await import('./wordpress-popup');
+		bootWordPressPopup();
+
+		await vi.waitFor(() =>
+			expect(env.frame.src).toBe(
+				'https://wpsandbox.wordpress.net/scope:same/sample-page/'
+			)
+		);
+		expect(openerPostMessage).not.toHaveBeenCalled();
+		expect(env.createElement).not.toHaveBeenCalled();
+	});
+
+	it('waits for opener readiness instead of mounting a second bridge when another popup holds the lock', async () => {
+		config.playgroundOrigin = 'https://playground.wordpress.net';
+		config.wordPressSiteUrl = 'https://wpsandbox.wordpress.net';
+
+		let releaseWaiter: (() => void) | undefined;
+		const env = createPopupEnv(
+			'https://playground.wordpress.net/scope:shared/sample-page/',
+			vi.fn((data: any, _origin: string, transfer?: MessagePort[]) => {
+				if (data.type === 'wordpress-popup-connect') {
+					transfer?.[0]?.postMessage({
+						bridgeUrl:
+							'https://wpsandbox.wordpress.net/wordpress-bridge-v1.html?scope=shared',
+					});
+				} else if (data.type === 'wordpress-popup-wait-ready') {
+					releaseWaiter = () => transfer?.[0]?.postMessage(true);
+				}
+			}),
+			{
+				request: vi.fn((name: string, optsOrCb: any, maybeCb?: any) => {
+					const cb =
+						typeof optsOrCb === 'function' ? optsOrCb : maybeCb;
+					if (name === 'playground-runtime-partition:shared') {
+						return Promise.resolve(cb({ name }));
+					}
+					return optsOrCb?.ifAvailable
+						? Promise.resolve(cb(null))
+						: new Promise<void>(() => {});
+				}),
+			}
+		);
+
+		const { bootWordPressPopup } = await import('./wordpress-popup');
+		bootWordPressPopup();
+
+		await vi.waitFor(() => expect(releaseWaiter).toBeDefined());
+		expect(env.frame.src).toBe('');
+		expect(env.createElement).not.toHaveBeenCalled();
+
+		releaseWaiter!();
+		await vi.waitFor(() =>
+			expect(env.frame.src).toBe(
+				'https://wpsandbox.wordpress.net/scope:shared/sample-page/'
+			)
+		);
+	});
+
+	it('relays single-origin service worker requests and retains hashchange updates during startup', async () => {
+		config.playgroundOrigin = 'https://playground.test';
+		config.wordPressSiteUrl = 'https://playground.test';
+
+		const swListeners = new Set<(event: any) => void>();
+		const register = vi.fn(async () => {});
+		let finishSwReady!: () => void;
+		const ready = new Promise<void>((r) => {
+			finishSwReady = r;
+		});
+		const env = createPopupEnv(
+			'https://playground.test/wordpress-popup.html#https://playground.test/scope:single/first/',
+			vi.fn((data: any, _origin: string, transfer?: MessagePort[]) => {
+				if (data.type === 'wordpress-popup-connect') {
+					transfer?.[0]?.postMessage({
+						serviceWorkerUrl:
+							'https://playground.test/custom-sw.js',
+					});
+				} else if (data.type === 'wordpress-popup-bridge-request') {
+					transfer?.[0]?.postMessage({
+						httpStatusCode: 200,
+						headers: {},
+					});
+				}
+			})
+		);
+		vi.stubGlobal('navigator', {
+			serviceWorker: {
+				register,
+				ready,
+				addEventListener: (type: string, cb: (e: any) => void) => {
+					if (type === 'message') swListeners.add(cb);
+				},
 			},
 		});
 
 		const { bootWordPressPopup } = await import('./wordpress-popup');
 		bootWordPressPopup();
 
-		const probeId = openerPostMessage.mock.calls[0][0].probeId;
-		for (const listener of [...bcListeners]) {
-			listener({
-				data: {
-					type: 'wordpress-popup-partition-probe-echo',
-					scope: 'same',
-					probeId,
-				},
-			} as MessageEvent);
-		}
-		for (const listener of [...windowListeners]) {
-			listener({
-				origin: 'https://playground.wordpress.net',
-				source: openerRemote as unknown as MessageEventSource,
-				data: {
-					type: 'wordpress-popup-partition-probe-ack',
-					scope: 'same',
-					probeId,
-					bridgeUrl:
-						'https://wpsandbox.wordpress.net/wordpress-bridge-v1.html?scope=same',
-				},
-			} as MessageEvent);
-		}
+		await vi.waitFor(() => expect(register).toHaveBeenCalled());
+		expect(register).toHaveBeenCalledWith(
+			new URL('https://playground.test/custom-sw.js'),
+			{ type: 'module', updateViaCache: 'none' }
+		);
+		env.loc.hash = '#https://playground.test/scope:single/second/';
+		env.dispatch('hashchange', {});
+		expect(env.frame.src).toBe('');
 
-		await vi.waitFor(() => {
-			expect(frame.src).toBe(
-				'https://wpsandbox.wordpress.net/scope:same/sample-page/'
-			);
-		});
-		expect(createElement).not.toHaveBeenCalled();
-		expect(appended).toHaveLength(0);
+		finishSwReady();
+		await vi.waitFor(() =>
+			expect(env.frame.src).toBe(
+				'https://playground.test/scope:single/second/'
+			)
+		);
+
+		const swPostMessage = vi.fn();
+		for (const cb of swListeners) {
+			cb({
+				source: { postMessage: swPostMessage },
+				data: {
+					scope: 'single',
+					requestId: 9,
+					method: 'request',
+					args: [
+						{ url: 'https://playground.test/scope:single/second/' },
+					],
+				},
+			});
+		}
+		await vi.waitFor(() =>
+			expect(swPostMessage).toHaveBeenCalledWith(
+				expect.objectContaining({
+					type: 'response',
+					requestId: 9,
+					response: { httpStatusCode: 200, headers: {} },
+				}),
+				[]
+			)
+		);
 	});
 });
